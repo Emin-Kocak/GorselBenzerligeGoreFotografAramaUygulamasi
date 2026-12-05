@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.venv-*/
+venv/
+.ipynb_checkpoints/
+
+# Veri seti ve büyük çıktılar (Git'e eklenmez)
+data/*
+!data/.gitkeep
+features/*
+!features/.gitkeep
+*.npy
+*.faiss
+
+# Ham ölçüm çıktıları (grafikler eklenebilir)
+results/*.csv
+
+.DS_Store
+
+# Araç klasörleri (Claude / taslak ekranlar)
+.claude/
+.superpowers/

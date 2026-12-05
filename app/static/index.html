@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Görsel benzerlik ile fotoğraf arama</title>
+<link rel="preload" href="/static/fonts/newsreader-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* Yerel, değişken fontlar: her alt küme tek dosyada tüm ağırlıkları taşır */
+  @font-face { font-family: "Newsreader"; font-style: normal; font-weight: 200 800; font-display: swap;
+    src: url("/static/fonts/newsreader-latin.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Newsreader"; font-style: normal; font-weight: 200 800; font-display: swap;
+    src: url("/static/fonts/newsreader-latin-ext.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Newsreader"; font-style: italic; font-weight: 200 800; font-display: swap;
+    src: url("/static/fonts/newsreader-italic-latin.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Newsreader"; font-style: italic; font-weight: 200 800; font-display: swap;
+    src: url("/static/fonts/newsreader-italic-latin-ext.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Public Sans"; font-style: normal; font-weight: 100 900; font-display: swap;
+    src: url("/static/fonts/public-sans-latin.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Public Sans"; font-style: normal; font-weight: 100 900; font-display: swap;
+    src: url("/static/fonts/public-sans-latin-ext.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+  :root {
+    --paper: #f4efe6;
+    --paper-deep: #ebe4d8;
+    --ink: #1d1a16;
+    --ink-soft: #4a443b;
+    --muted: #6b6153;          /* metin için: kâğıt üstünde ≥4.5:1 */
+    --hairline: rgba(29, 26, 22, .22);
+    --accent: #b23a1e;
+    --serif: "Newsreader", Georgia, serif;
+    --sans: "Public Sans", "Segoe UI", sans-serif;
+    --ease: cubic-bezier(.16, 1, .3, 1);
+    --gutter: clamp(20px, 4vw, 56px);
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); scrollbar-color: #b9ad9b var(--paper); }
+  body { margin: 0; color: var(--ink); font-family: var(--serif); font-size: 18px; line-height: 1.55;
+         font-optical-sizing: auto; caret-color: var(--accent); -webkit-font-smoothing: antialiased; }
+  ::selection { background: var(--accent); color: var(--paper); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  img { display: block; max-width: 100%; height: auto; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 var(--gutter); }
+  .rule { border: 0; border-top: 1px solid var(--ink); margin: 0; }
+  .small { font-family: var(--sans); font-size: 14px; color: var(--muted); }
+
+  /* Üst bilgi şeridi (katalog sayfa başlığı gibi) */
+  .masthead { display: flex; justify-content: space-between; gap: 16px; padding: 20px 0 14px;
+              font-family: var(--sans); font-size: 13px; color: var(--muted); }
+
+  /* Giriş: solda başlık, sağda örnek levha */
+  .hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 80px);
+          padding: clamp(48px, 7vw, 96px) 0 clamp(48px, 6vw, 80px); align-items: end; }
+  .hero h1 { font-weight: 400; font-size: clamp(3rem, 6.6vw, 6rem); line-height: .96; letter-spacing: -.025em;
+             margin: 0 0 28px; text-wrap: balance; }
+  .hero h1 em { color: var(--accent); font-weight: 400; }
+  .lede { font-size: clamp(19px, 1.6vw, 22px); line-height: 1.45; max-width: 30ch; margin: 0 0 28px; color: var(--ink-soft); }
+  .jump { font-family: var(--sans); font-size: 15px; font-weight: 600; color: var(--ink); text-decoration: underline;
+          text-decoration-color: var(--accent); text-underline-offset: 6px; text-decoration-thickness: 2px; }
+  .jump:hover { color: var(--accent); }
+  .plate { margin: 0; }
+  /* Veri seti fotoğrafları ~300 px; büyük kare yaklaşık bu boyutta kalsın diye 2x2 komşu yanında */
+  .plate-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px; }
+  .plate-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; }
+  .plate-main { grid-row: span 2; }
+  .plate figcaption { margin-top: 12px; font-size: 15px; color: var(--ink-soft); line-height: 1.4; }
+  .plate figcaption i { color: var(--ink); }
+
+  section { padding: clamp(48px, 6vw, 88px) 0; }
+  h2 { font-weight: 400; font-size: clamp(2rem, 3.2vw, 2.75rem); letter-spacing: -.02em; line-height: 1.05; margin: 0 0 12px; }
+  .intro { margin: 0 0 36px; color: var(--ink-soft); max-width: 60ch; }
+
+  /* Nasıl çalışıyor: üç adımlı sıra */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; padding: 0; list-style: none; counter-reset: step; }
+  .steps li { padding: 0 clamp(16px, 2.5vw, 36px); border-left: 1px solid var(--hairline); }
+  .steps li:first-child { padding-left: 0; border-left: 0; }
+  .steps li::before { counter-increment: step; content: counter(step, lower-roman) "."; display: block;
+                      font-style: italic; color: var(--accent); font-size: 24px; margin-bottom: 6px; }
+  .steps h3 { font-weight: 500; font-size: 24px; margin: 0 0 6px; letter-spacing: -.01em; }
+  .steps p { margin: 0; color: var(--ink-soft); max-width: 32ch; }
+
+  /* Deneyin */
+  .try { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: clamp(24px, 3vw, 40px); align-items: stretch; }
+  .examples { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
+  .ex { appearance: none; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; text-align: left;
+        font: inherit; color: inherit; }
+  .ex img { width: 100%; aspect-ratio: 1; object-fit: cover; filter: saturate(.75);
+            transition: filter .35s var(--ease); }
+  .ex span { display: inline-block; margin-top: 10px; font-size: 16px; padding-bottom: 2px;
+             border-bottom: 1px solid transparent; transition: color .2s, border-color .2s; }
+  .ex:hover img { filter: none; }
+  .ex:hover span { border-color: var(--ink); }
+  .ex:active img { filter: brightness(.92); }
+  .ex[aria-pressed="true"] img { filter: none; outline: 2px solid var(--accent); outline-offset: 3px; }
+  .ex[aria-pressed="true"] span { color: var(--accent); border-color: var(--accent); }
+  .ex:disabled { cursor: progress; }
+
+  .drop { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 10px;
+          border: 1px dashed var(--ink); padding: 24px; cursor: pointer; min-height: 100%;
+          transition: background-color .25s var(--ease), border-color .25s var(--ease); }
+  .drop svg { width: 28px; height: 28px; stroke: var(--ink); }
+  .drop strong { font-weight: 400; font-size: 22px; line-height: 1.2; }
+  .drop:hover, .drop.over { background: var(--paper-deep); border-color: var(--accent); }
+  .drop.over svg { stroke: var(--accent); }
+  .drop:focus-within { outline: 2px solid var(--accent); outline-offset: 4px; }
+  .drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+  .status { font-family: var(--sans); font-size: 15px; margin: 20px 0 0; min-height: 1.5em; color: var(--muted); }
+  .status.err { color: var(--accent); font-weight: 600; }
+
+  /* Sonuçlar */
+  .compare { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); align-items: start; }
+  .query { position: sticky; top: 24px; margin: 0; }
+  .query img { width: 100%; }
+  .query figcaption { margin-top: 10px; }
+  #methods { transition: opacity .3s var(--ease); }
+  [aria-busy="true"] #methods, [aria-busy="true"] .query { opacity: .35; }
+  .empty { grid-column: 1 / -1; border: 1px dashed var(--hairline); padding: clamp(32px, 5vw, 64px);
+           color: var(--muted); font-style: italic; font-size: 20px; text-align: center; }
+  .method + .method { margin-top: 48px; }
+  .method-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+                 border-top: 1px solid var(--ink); padding-top: 12px; }
+  .method-head h3 { font-weight: 500; font-size: 26px; margin: 0; letter-spacing: -.01em; }
+  .tally { display: flex; align-items: center; gap: 14px; font-family: var(--sans); font-size: 15px; font-weight: 600;
+           font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tally.good { color: var(--accent); }
+  .marks { display: flex; gap: 3px; }
+  .marks i { width: 8px; height: 14px; border: 1px solid currentColor; }
+  .marks i.on { background: currentColor; }
+  .method > p { margin: 4px 0 16px; color: var(--muted); font-size: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .cell { margin: 0; }
+  .cell img { width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--paper-deep); }
+  .cell figcaption { display: flex; align-items: center; gap: 5px; margin-top: 6px; font-family: var(--sans); font-size: 13px; }
+  .cell svg { width: 12px; height: 12px; flex: none; stroke: var(--accent); }
+  .cell.no img { opacity: .35; filter: grayscale(.7); }
+  .cell.no figcaption { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--hairline); }
+  /* Tek hareket anı: sonuçlar soldan sağa, önce renk yöntemi sonra yapay zekâ belirir */
+  .reveal .cell { animation: develop .7s var(--ease) both; }
+  @keyframes develop { from { opacity: 0; filter: blur(6px); transform: translateY(6px); } }
+
+  /* Sonuç: rakamlar cümlenin içinde */
+  .verdict { font-size: clamp(1.5rem, 2.6vw, 2.25rem); line-height: 1.3; letter-spacing: -.01em; max-width: 34ch;
+             margin: 0 0 28px; text-wrap: pretty; }
+  .verdict em { color: var(--accent); }
+  .verdict .dim { color: var(--muted); font-style: italic; }
+  .note { max-width: 60ch; }
+  footer { display: flex; justify-content: space-between; gap: 16px; padding: 18px 0 40px; }
+
+  @media (max-width: 900px) {
+    .hero, .try, .compare { grid-template-columns: 1fr; }
+    .hero { align-items: start; }
+    .examples { grid-template-columns: repeat(3, 1fr); }
+    .grid { grid-template-columns: repeat(3, 1fr); }
+    .query { position: static; max-width: 220px; }
+  }
+  @media (max-width: 640px) {
+    .steps { grid-template-columns: 1fr; gap: 24px; }
+    .steps li, .steps li:first-child { padding: 0; border-left: 0; }
+    .method-head { flex-wrap: wrap; }
+    .masthead span + span { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <span>Bilgisayarlı görü ders projesi</span>
+    <span>Caltech-101 · ResNet50 · FAISS</span>
+  </header>
+  <hr class="rule">
+
+  <div class="hero">
+    <div>
+      <h1>Görsel <em>benzerlik</em> ile fotoğraf arama</h1>
+      <p class="lede">Bir fotoğraf verin; 101 kategoriden 8.677 fotoğraf arasında ona en çok benzeyenleri saniyenin altında bulalım.</p>
+      <a class="jump" href="#deneyin">Kendiniz deneyin</a>
+    </div>
+    <figure class="plate">
+      <div class="plate-grid">
+        <img class="plate-main" src="/img/caltech101/101_ObjectCategories/dalmatian/image_0001.jpg" alt="Aranan fotoğraf: bir dalmaçyalı" width="320" height="320">
+        <img src="/img/caltech101/101_ObjectCategories/dalmatian/image_0046.jpg" alt="Benzer sonuç: dalmaçyalı" width="160" height="160">
+        <img src="/img/caltech101/101_ObjectCategories/dalmatian/image_0027.jpg" alt="Benzer sonuç: dalmaçyalı" width="160" height="160">
+        <img src="/img/caltech101/101_ObjectCategories/dalmatian/image_0062.jpg" alt="Benzer sonuç: dalmaçyalı" width="160" height="160">
+        <img src="/img/caltech101/101_ObjectCategories/dalmatian/image_0036.jpg" alt="Benzer sonuç: dalmaçyalı" width="160" height="160">
+      </div>
+      <figcaption><i>Levha I.</i> Bir dalmaçyalı fotoğrafı ve yapay zekânın 8.677 fotoğraf içinden bulduğu en yakın dört fotoğraf.</figcaption>
+    </figure>
+  </div>
+  <hr class="rule">
+
+  <section aria-labelledby="h-how">
+    <h2 id="h-how">Nasıl çalışıyor?</h2>
+    <p class="intro">Bilgisayar fotoğrafa bakmaz; onu sayılara çevirir ve sayıları karşılaştırır.</p>
+    <ol class="steps">
+      <li><h3>Fotoğraf</h3><p>Aranacak bir fotoğraf verilir.</p></li>
+      <li><h3>Parmak izi</h3><p>Yapay zekâ fotoğrafı 2048 sayıdan oluşan bir “parmak izine” çevirir.</p></li>
+      <li><h3>En yakınlar</h3><p>Parmak izi en yakın olan fotoğraflar, en benzer fotoğraflardır.</p></li>
+    </ol>
+  </section>
+  <hr class="rule">
+
+  <section id="deneyin" aria-labelledby="h-try">
+    <h2 id="h-try">Deneyin</h2>
+    <p class="intro">Veri setinden bir örnek seçin ya da kendi fotoğrafınızı bırakın.</p>
+    <div class="try">
+      <div class="examples" id="examples" aria-label="Örnek fotoğraflar"></div>
+      <label class="drop" id="drop">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>
+        </svg>
+        <strong>Fotoğrafınızı buraya bırakın ya da seçin</strong>
+        <span class="small">JPG ya da PNG, en fazla 15 MB</span>
+        <input type="file" id="file" accept="image/jpeg,image/png" aria-label="Fotoğraf yükle">
+      </label>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </section>
+  <hr class="rule">
+
+  <section id="results" aria-labelledby="h-res" aria-busy="false">
+    <h2 id="h-res">Aynı fotoğraf, iki yöntem</h2>
+    <p class="intro">Üstte yalnızca renklere bakan basit yöntem, altta nesneyi tanıyan yapay zekâ. Soluk olanlar yanlış kategoriden gelenler.</p>
+    <div class="compare" id="compare">
+      <p class="empty" id="empty">Bir örnek seçtiğinizde ya da fotoğraf yüklediğinizde sonuçlar burada yan yana belirecek.</p>
+    </div>
+  </section>
+  <hr class="rule">
+
+  <section aria-labelledby="h-num">
+    <h2 id="h-num">Sonuç</h2>
+    <p class="verdict">Yapay zekâ ilk on sonucun <em>%81</em>’ini doğru buluyor; yalnızca renklere bakan yöntem <span class="dim">%8</span>’de kalıyor. Bir arama <em>0,04 saniye</em> sürüyor.</p>
+    <p class="small note">505 deneme aramasında ölçüldü (her kategoriden beş fotoğraf). Doğruluk: ilk 10 sonuçtan kaçının aranan fotoğrafla aynı kategoriden geldiği.</p>
+  </section>
+  <hr class="rule">
+  <footer class="small"><span>Görsel benzerliğe göre fotoğraf arama</span><span>ResNet50 · FAISS</span></footer>
+</div>
+
+<template id="tick">
+  <svg viewBox="0 0 12 12" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6.5 4.8 9 10 3"/></svg>
+</template>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const statusEl = $("#status");
+const resultsEl = $("#results");
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let busy = false;
+
+function setStatus(text, isError = false) {
+  statusEl.textContent = text;
+  statusEl.classList.toggle("err", isError);
+}
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+
+function setBusy(on) {
+  busy = on;
+  resultsEl.setAttribute("aria-busy", String(on));
+  document.querySelectorAll(".ex").forEach((b) => { b.disabled = on; });
+}
+
+async function loadExamples() {
+  const res = await fetch("/api/examples");
+  if (!res.ok) throw new Error();
+  const box = $("#examples");
+  for (const ex of await res.json()) {
+    const b = el("button", "ex");
+    b.type = "button";
+    b.setAttribute("aria-pressed", "false");
+    const img = el("img");
+    img.src = "/img/" + ex.path;
+    img.alt = "";
+    img.width = 160; img.height = 160;
+    b.append(img, el("span", null, ex.name));
+    b.addEventListener("click", () => {
+      document.querySelectorAll(".ex").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      const fd = new FormData();
+      fd.append("example", ex.id);
+      run(fd, img.src, ex.name);
+    });
+    box.append(b);
+  }
+}
+
+async function run(formData, previewUrl, previewAlt) {
+  if (busy) return;
+  setBusy(true);
+  setStatus("Aranıyor…");
+  try {
+    const res = await fetch("/api/search", { method: "POST", body: formData });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Arama yapılamadı. Sayfayı yenileyip tekrar deneyin.");
+    render(data, previewUrl, previewAlt);
+    setStatus("");
+  } catch (e) {
+    setStatus(e instanceof TypeError ? "Sunucuya ulaşılamadı. Sunucunun açık olduğundan emin olun." : e.message, true);
+  } finally {
+    setBusy(false);
+  }
+}
+
+function tally(m) {
+  const t = el("span", "tally" + (m.hits >= 7 ? " good" : ""));
+  if (m.hits == null) {
+    if (m.ms != null) t.textContent = `${m.ms} milisaniye`;
+    return t;
+  }
+  const marks = el("span", "marks");
+  marks.setAttribute("aria-hidden", "true");
+  m.results.forEach((r) => marks.append(el("i", r.ok ? "on" : "")));
+  t.append(marks, document.createTextNode(`${m.hits}/${m.results.length} doğru`));
+  return t;
+}
+
+function render(methods, previewUrl, previewAlt) {
+  const q = el("figure", "query");
+  const qi = el("img");
+  qi.src = previewUrl;
+  qi.alt = "Aranan fotoğraf: " + previewAlt;
+  q.append(qi, el("figcaption", "small", "Aranan fotoğraf"));
+
+  const box = el("div");
+  box.id = "methods";
+  const tick = $("#tick").content;
+  methods.forEach((m, mi) => {
+    const wrap = el("div", "method");
+    const head = el("div", "method-head");
+    head.append(el("h3", null, m.name), tally(m));
+    wrap.append(head, el("p", null, m.desc));
+    const grid = el("div", "grid");
+    m.results.forEach((r, i) => {
+      const fig = el("figure", "cell" + (r.ok === true ? " yes" : r.ok === false ? " no" : ""));
+      fig.style.animationDelay = `${mi * 420 + i * 50}ms`;
+      const img = el("img");
+      img.src = "/img/" + r.path;
+      img.alt = r.cls.replace(/_/g, " ");
+      img.width = 160; img.height = 160;
+      const cap = el("figcaption");
+      if (r.ok) cap.append(tick.cloneNode(true));
+      cap.append(document.createTextNode(r.cls.replace(/_/g, " ")));
+      fig.append(img, cap);
+      grid.append(fig);
+    });
+    wrap.append(grid);
+    box.append(wrap);
+  });
+
+  const compare = $("#compare");
+  compare.classList.remove("reveal");
+  compare.replaceChildren(q, box);
+  void compare.offsetWidth;  // animasyonu her aramada yeniden başlat
+  // Arka plandaki sekmede animasyon çalışmaz; sonuçlar görünmez kalmasın
+  if (!document.hidden) compare.classList.add("reveal");
+  resultsEl.scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth" });
+}
+
+function useFile(file) {
+  if (!file) return;
+  if (!/^image\/(jpeg|png)$/.test(file.type)) {
+    setStatus("Bu dosya türü desteklenmiyor. JPG ya da PNG bir fotoğraf seçin (iPhone’da: Ayarlar → Kamera → Formatlar → En Uyumlu).", true);
+    return;
+  }
+  if (file.size > 15 * 1024 * 1024) { setStatus("Dosya çok büyük. En fazla 15 MB olabilir.", true); return; }
+  document.querySelectorAll(".ex").forEach((x) => x.setAttribute("aria-pressed", "false"));
+  const fd = new FormData();
+  fd.append("file", file);
+  run(fd, URL.createObjectURL(file), file.name);
+}
+
+const drop = $("#drop");
+$("#file").addEventListener("change", (e) => { useFile(e.target.files[0]); e.target.value = ""; });
+["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => useFile(e.dataTransfer.files[0]));
+
+loadExamples().catch(() => setStatus("Sunucuya ulaşılamadı. Sunucunun açık olduğundan emin olun.", true));
+</script>
+</body>
+</html>

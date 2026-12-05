@@ -1,0 +1,8 @@
+Toplam görsel: 8677 (background hariç)
+Sınıf sayısı: 101
+Sınıf başına görsel: en az 31, medyan 59, ortalama 85.9, en çok 800
+En az görselli 5 sınıf: inline_skate (31), metronome (32), binocular (33), gerenuk (34), platypus (34)
+En çok görselli 5 sınıf: airplanes (800), Motorbikes (798), Faces (435), Faces_easy (435), watch (239)
+25.8 kat dengesizlik (en çok / en az)
+İlgili sonuç sayısı 10'dan az olan sınıf (n-1 < 10): 0
+En çok görselli 5 sınıfın toplam payı: %31.2

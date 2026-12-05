@@ -1,0 +1,15 @@
+torch
+torchvision
+faiss-cpu
+numpy
+scipy
+opencv-python
+starlette
+uvicorn
+python-multipart
+pillow
+tqdm
+pandas
+matplotlib
+psutil
+py-cpuinfo

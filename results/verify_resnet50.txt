@@ -1,0 +1,8 @@
+Yöntem: resnet50
+Koleksiyon: 8677 görsel, 2048 boyut
+
+[1] L2 norm sapması (en büyük): 1.79e-07  -> GEÇTİ
+[2] FAISS vs NumPy (500 sorgu): en büyük skor farkı 3.58e-07, aynı sıra %100.0, aynı küme %100.0  -> GEÇTİ
+    (Sıra farkı yalnızca eşit skorlu - örn. aynı görselin kopyaları - sonuçlarda beklenir.)
+[3] Çevrimiçi/çevrimdışı vektör tutarlılığı (20 görsel): en düşük kosinüs 1.00000, ortalama 1.00000, kendini 1. bulma %100  -> GEÇTİ
+[4] Sorgu süresi (30 sorgu): kodlama 30 ms, arama 4.0 ms, toplam medyan 34 ms, p95 42 ms  -> GEÇTİ (<2 sn)
